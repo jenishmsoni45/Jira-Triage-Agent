@@ -74,10 +74,23 @@ Example issue shape:
 ```
 
 Status-category keys map `new` → OPEN, `indeterminate` → IN_PROGRESS, `done` → DONE.
-Unmapped priorities or categories fail with `JIRA_MAPPING_ERROR`. Descriptions
-support null (empty) or ADF v1 documents with paragraphs containing text and
-hardBreak nodes. Unsupported rich structures fail with `UNSUPPORTED_DESCRIPTION`.
-Text formatting marks are flattened; this is not a lossless rich-text editor.
+An issue with no priority, an unmapped priority or an unmapped category can't be read
+and gives `JIRA_MAPPING_ERROR`.
+
+Descriptions may be null or any ADF version 1 document, checked against the node types in
+[Atlassian's published schema](https://unpkg.com/@atlaskit/adf-schema/dist/json-schema/v1/full.json).
+They are read as plain text: list items start with `- `, table cells are joined with ` | `,
+and headings, code, panels, mentions, dates and links keep their words. Images keep only
+their alt text. Unknown nodes keep any text inside them. Anything that isn't a version 1
+document gives `UNSUPPORTED_DESCRIPTION`.
+
+### Issues that can't be read
+
+Search and duplicate search leave such an issue out and carry on. The result's `skipped`
+field gives the total and up to 20 examples, each with `issueKey`, `code` and `reason`.
+Asking for that issue directly, or linking to it, returns its error. If no issue can be
+read, the whole call fails, because that points to a wrong setting. A bad issue key, a bad
+page or a failed request still fails the whole read.
 
 `search_issues` collects all pages then applies the existing local substring,
 status, label, offset, and limit filters. It does not translate user input to
@@ -96,7 +109,10 @@ require their issue keys in the JQL scope. JQL is not an authorization boundary.
 Supported updates are summary, plain-text description, labels, and configured
 priority IDs. Omitted fields are retained; empty description emits JSON null;
 labels replace the entire list. Newline-separated description text is encoded as
-ADF paragraphs, preserving empty lines. Example PUT:
+ADF paragraphs, preserving empty lines. A new description is refused with
+`UNSUPPORTED_DESCRIPTION`, also in a preview, when the current one has formatting such as a
+list, a link or bold text, because plain text would remove it. Other fields can still be
+updated. Example PUT:
 
 ```json
 {"fields":{"summary":"Password reset fails","priority":{"id":"3"},"labels":["bug"]}}
@@ -162,7 +178,7 @@ mvn -o clean verify
 
 The mock binds an ephemeral port on 127.0.0.1 and uses fake credentials. Tests
 exercise the service/gateway paths for all six tools, pagination and late-page
-failure, URL-encoded opaque tokens, mapping and ADF round trips, previews,
+failure, URL-encoded opaque tokens, mapping, reading ADF, skipped issues, previews,
 updates, index refresh, link direction/replay/conflict/cycles, bounded read
 retries, rate limits, timeouts, redacted errors, redirects, startup without HTTP,
 and rejection of external origins. The packaged stdio suite separately exercises

@@ -2,8 +2,10 @@ package com.jenishsoni.jiratriage.integration.jira;
 
 import com.jenishsoni.jiratriage.support.TestDuplicateSettings;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.jenishsoni.jiratriage.JiraTriageApplication;
 import com.jenishsoni.jiratriage.domain.DuplicateLink;
+import com.jenishsoni.jiratriage.domain.Issue;
 import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.IssuePriority;
 import com.jenishsoni.jiratriage.domain.IssueStatus;
@@ -127,7 +129,7 @@ class JiraCloudGatewayTest {
             assertEquals(token, request.query().get("nextPageToken"));
             return LocalJiraMock.Reply.json(403, "{}");
         };
-        assertCode("JIRA_PERMISSION_DENIED", gateway::findAll);
+        assertCode("JIRA_PERMISSION_DENIED", gateway::readBacklog);
         assertEquals(2, pages.get());
     }
 
@@ -238,15 +240,15 @@ class JiraCloudGatewayTest {
     @Test
     void paginationErrorsFailWithoutReturningPartialData() {
         mock.responder = request -> LocalJiraMock.Reply.json(200, "{\"issues\":[],\"isLast\":false,\"nextPageToken\":\"repeat\"}");
-        assertCode("PAGINATION_ERROR", gateway::findAll);
+        assertCode("PAGINATION_ERROR", gateway::readBacklog);
         assertEquals(2, mock.requests.size());
         mock.requests.clear();
         gateway.close();
         gateway = gateway(settings(3, 1, 2000));
-        assertCode("PAGINATION_LIMIT", gateway::findAll);
+        assertCode("PAGINATION_LIMIT", gateway::readBacklog);
         assertEquals(1, mock.requests.size());
         mock.responder = request -> LocalJiraMock.Reply.json(200, "{\"issues\":[],\"isLast\":false}");
-        assertCode("PAGINATION_ERROR", gateway::findAll);
+        assertCode("PAGINATION_ERROR", gateway::readBacklog);
     }
 
     @Test
@@ -256,6 +258,50 @@ class JiraCloudGatewayTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) mock.issues.get("MOCK-1").path("fields").path("priority")).put("id", "2");
         ((com.fasterxml.jackson.databind.node.ObjectNode) mock.issues.get("MOCK-1").path("fields").path("description")).put("type", "table");
         assertCode("UNSUPPORTED_DESCRIPTION", () -> gateway.findByKey("MOCK-1"));
+    }
+
+    @Test
+    void oneUnreadableIssueIsSkippedAndReportedInsteadOfFailingEverything() {
+        fields("MOCK-3").putNull("priority");
+        var service = new TriageService(gateway);
+        var search = service.searchIssues("", null, null, 0, 20);
+        assertEquals(List.of("MOCK-1", "MOCK-2"), search.issues().stream().map(Issue::key).toList());
+        assertEquals(1, search.skipped().total());
+        var skipped = search.skipped().examples().getFirst();
+        assertEquals("MOCK-3", skipped.issueKey());
+        assertEquals("The issue has no priority", skipped.reason());
+        var duplicates = service.findDuplicates("MOCK-1", 10);
+        assertEquals(List.of("MOCK-2"), duplicates.candidateKeys());
+        assertEquals(search.skipped(), duplicates.skipped());
+        assertEquals("MOCK-1", service.getIssue("MOCK-1").issue().key());
+        assertCode("JIRA_MAPPING_ERROR", () -> gateway.findDuplicates("MOCK-3"));
+        assertCode("JIRA_MAPPING_ERROR", () -> gateway.linkDuplicate("MOCK-1", "MOCK-3", false));
+        assertEquals(0, mock.count("POST"));
+    }
+
+    @Test
+    void failsWhenNoIssueCanBeRead() {
+        mock.issues.keySet().forEach(key -> ((ObjectNode) fields(key).path("priority")).put("id", "99"));
+        assertCode("JIRA_MAPPING_ERROR", gateway::readBacklog);
+    }
+
+    @Test
+    void formattedDescriptionsAreSearchableAndNeverOverwritten() throws Exception {
+        fields("MOCK-1").set("description", mapper.readTree("""
+                {"type":"doc","version":1,"content":[
+                  {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Steps"}]},
+                  {"type":"bulletList","content":[{"type":"listItem","content":[
+                    {"type":"paragraph","content":[{"type":"text","text":"Open the reset link"}]}]}]}]}"""));
+        var search = new TriageService(gateway).searchIssues("open the reset link", null, null, 0, 20);
+        assertEquals(List.of("MOCK-1"), search.issues().stream().map(Issue::key).toList());
+        assertEquals("Steps\n- Open the reset link", search.issues().getFirst().description());
+
+        var newText = new IssuePatch(null, "plain text", null, null, null);
+        assertCode("UNSUPPORTED_DESCRIPTION", () -> gateway.update("MOCK-1", newText, true));
+        assertCode("UNSUPPORTED_DESCRIPTION", () -> gateway.update("MOCK-1", newText, false));
+        assertEquals(0, mock.count("PUT"));
+        assertTrue(gateway.update("MOCK-1", new IssuePatch("New summary", null, null, null, null), false).applied());
+        assertEquals("heading", fields("MOCK-1").path("description").path("content").get(0).path("type").asText());
     }
 
     @Test
@@ -286,6 +332,10 @@ class JiraCloudGatewayTest {
             assertTrue(context.getBeansOfType(JiraCloudGateway.class).isEmpty());
             assertTrue(mock.requests.isEmpty());
         }
+    }
+
+    private ObjectNode fields(String key) {
+        return (ObjectNode) mock.issues.get(key).path("fields");
     }
 
     private JiraCloudGateway gateway(JiraConnectionSettings settings) {

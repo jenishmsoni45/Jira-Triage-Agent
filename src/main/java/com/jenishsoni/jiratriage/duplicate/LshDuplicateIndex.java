@@ -99,7 +99,7 @@ public final class LshDuplicateIndex implements DuplicateIndex {
                 ? "No letter/number tokens in the query; empty shingle sets are not indexed and produce no matches."
                 : "MinHash/LSH retrieves approximate candidates; exact shingle Jaccard filters and ranks them. Scores are lexical similarity, not calibrated probabilities. LSH may miss similar issues.";
         return new DuplicateSearchResult(issueKey, "MINHASH_LSH_JACCARD", explanation,
-                matches.stream().map(Candidate::issueKey).toList(), List.copyOf(matches), settings.minimumSimilarity(),
+                matches, settings.minimumSimilarity(),
                 new Diagnostics(query.shingles().size(), matchingBands.size(), largestBucket, matches.size(), false));
     }
 
