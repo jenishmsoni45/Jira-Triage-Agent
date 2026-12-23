@@ -1,5 +1,8 @@
 # LSH configuration selection
 
+This covers the earlier phrase index, now selected with `--triage.duplicates.method=phrases`.
+For the current default, see [duplicate search on real issues](duplicate-evaluation.md).
+
 This experiment compares local lexical retrieval configurations. It does not use
 real Jira issues or establish human duplicate accuracy. The production index and
 exact Jaccard reranking are unchanged; only signature/band settings are compared.

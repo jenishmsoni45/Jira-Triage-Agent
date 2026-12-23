@@ -17,9 +17,34 @@ matches produces an explicit no-change explanation. Rules do not understand
 negation or context, and can produce false positives. Suggestions never
 apply themselves.
 
-### MinHash/LSH duplicate index
+### Weighted words (default)
 
-The duplicate path is implemented locally without additional dependencies:
+1. Normalize text with Unicode NFKC, `Locale.ROOT` lowercasing and whitespace
+   normalization, then split it into words of letters and numbers.
+2. Drop common English words and strip simple endings, so "expired" and "expires" match.
+3. Weight each word by `1 + ln(count)`, where a word in the summary counts 3 times, and by
+   how rare it is in the backlog: `ln((issues + 1) / (issues with the word + 1)) + 1`.
+4. Use an inverted index to visit every issue that shares a word, and score each by cosine
+   similarity. Unlike LSH, this misses nothing above the minimum score.
+5. Keep scores of at least 0.25, sort by score and then key, and show the first `limit`.
+
+An edit changes how rare words are, so it clears the cached vector lengths and the next
+search recomputes the ones it needs. Scores can therefore shift slightly when other
+issues change. An issue with no words gets no matches.
+
+`triage.duplicates.method` selects `words` or `phrases`.
+
+| Property under `triage.duplicates` | Default | Effect |
+| --- | --- | --- |
+| `method` | `words` | `words`, or `phrases` for the index below |
+| `words.summary-weight` | 3 | 1 to 10; how many times a summary word counts |
+| `words.minimum-similarity` | 0.25 | In (0, 1]; lower finds more and suggests more |
+
+See the [evaluation on real issues](duplicate-evaluation.md) for how these were chosen.
+
+### MinHash/LSH phrase index (`phrases`)
+
+The first version of duplicate search. It is implemented locally without additional dependencies:
 
 1. Normalize summary and description with Unicode NFKC, `Locale.ROOT`
    lowercasing, and whitespace normalization. Extract Unicode letter/number
@@ -53,9 +78,7 @@ from LSH buckets and returns no matches. Empty signatures never share a
 sentinel bucket. Short texts can be brittle: a one-token shingle does not
 overlap a two-token shingle containing that token.
 
-The original fixture pairs are paraphrases; neither lexical overlap nor
-LSH guarantees they will be returned. The demo edits `DEMO-2` into a near
-copy with an added sentence to show retrieval at a score below 1. Tests
+The bundled pairs are paraphrases, so this index does not find them. Tests
 also cover identical text, unrelated issues, empty descriptions, short
 issues, punctuation, and Unicode normalization.
 
@@ -80,19 +103,18 @@ pairs that never shared a bucket. Changing the seed can change retrieval.
 Example startup with an alternative configuration:
 
 ```sh
-java -jar target/jira-triage-agent-0.1.0-SNAPSHOT.jar --triage.duplicates.signature-size=256 --triage.duplicates.bands=128 --triage.duplicates.minimum-similarity=0.4
+java -jar target/jira-triage-agent-0.1.0-SNAPSHOT.jar --triage.duplicates.method=phrases --triage.duplicates.signature-size=256 --triage.duplicates.bands=128 --triage.duplicates.minimum-similarity=0.4
 ```
 
-`find_duplicates` takes `issueKey` and returns `method: MINHASH_LSH_JACCARD`.
-`candidateKeys` contains the threshold-qualified results in ranked order.
-The response also includes:
+`find_duplicates` takes `issueKey` and an optional `limit` (1 to 50, default 10). Both
+methods return the same shape; `method` is `WEIGHTED_WORDS` or `MINHASH_LSH_JACCARD`.
 
-- `candidates`: objects with `issueKey`, `similarity`, `sharedShingles`,
-  `unionShingles`, `matchingBands`, and an explanatory `reason`.
-- `minimumSimilarity`: the threshold used for this process.
-- `diagnostics`: query shingle count, distinct `retrievedCandidates` before
-  thresholding, `largestBucketSize` among visited buckets (including the
-  query itself), and `candidatesTruncated`.
+- `candidateKeys` and `candidates`: the best matches in order, each with `issueKey`,
+  `similarity`, `sharedTerms` and a `reason`.
+- `minimumSimilarity`: the threshold used by this process.
+- `diagnostics`: `queryTerms`, `retrievedCandidates` before the threshold,
+  `largestBucketSize` (the most issues under one word or band), `totalMatches` above the
+  threshold, and `candidatesTruncated` when `limit` hid some.
 
 ### Edits, large buckets, and runtime limits
 
@@ -104,10 +126,8 @@ so tool queries cannot observe a partially updated issue/index pair.
 Dry runs, rejected edits, and status/priority/label-only updates do not alter
 the index. Search and triage use the shared text normalizer.
 
-There are **no bucket, candidate, or result caps** in this implementation;
-`candidatesTruncated` is always false. This avoids additional recall loss
-from truncation, but does not eliminate LSH misses. Introducing a cap later
-would trade recall for bounded work and would need explicit reporting.
+Neither index caps buckets or candidates. Only the list shown is limited, and
+`totalMatches` still reports the full count.
 
 For K signature rows and S distinct shingles in an issue, signature
 construction takes O(K × S) hashing work after tokenization. The index

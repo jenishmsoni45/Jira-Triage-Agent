@@ -57,8 +57,7 @@ class LshDuplicateIndexTest {
         assertEquals(1.0, result.candidates().get(0).similarity());
         var near = result.candidates().get(2);
         assertEquals(0.6, near.similarity(), 1e-12);
-        assertEquals(3, near.sharedShingles());
-        assertEquals(5, near.unionShingles());
+        assertEquals(3, near.sharedTerms());
         assertTrue(near.reason().contains("3 of 5"));
         assertTrue(near.reason().contains("not a probability"));
         assertTrue(forward.findDuplicates("T-4").candidates().isEmpty());
@@ -78,7 +77,7 @@ class LshDuplicateIndexTest {
         assertEquals(1.0, index.findDuplicates("T-1").candidates().get(0).similarity());
         var empty = index.findDuplicates("T-3");
         assertTrue(empty.candidates().isEmpty());
-        assertEquals(0, empty.diagnostics().queryShingles());
+        assertEquals(0, empty.diagnostics().queryTerms());
         assertEquals(0, empty.diagnostics().retrievedCandidates());
         assertEquals(0, empty.diagnostics().largestBucketSize());
     }
@@ -96,7 +95,7 @@ class LshDuplicateIndexTest {
         assertEquals(150, result.diagnostics().largestBucketSize());
         assertEquals(149, result.diagnostics().retrievedCandidates());
         assertFalse(result.diagnostics().candidatesTruncated());
-        assertTrue(result.candidates().stream().allMatch(candidate -> candidate.matchingBands() == SETTINGS.bands()));
+        assertTrue(result.candidates().stream().allMatch(candidate -> candidate.reason().contains("through " + SETTINGS.bands() + " matching")));
     }
 
     @Test

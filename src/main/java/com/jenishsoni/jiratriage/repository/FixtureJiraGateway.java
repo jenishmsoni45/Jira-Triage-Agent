@@ -7,8 +7,8 @@ import com.jenishsoni.jiratriage.domain.Change;
 import com.jenishsoni.jiratriage.domain.DuplicateLink;
 import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.OperationException;
+import com.jenishsoni.jiratriage.duplicate.DuplicateIndex;
 import com.jenishsoni.jiratriage.duplicate.DuplicateSearchResult;
-import com.jenishsoni.jiratriage.duplicate.LshDuplicateIndex;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
@@ -26,13 +26,13 @@ public class FixtureJiraGateway implements JiraGateway {
 
     private final Map<String, Issue> issues = new LinkedHashMap<>();
     private final Map<String, DuplicateLink> links = new LinkedHashMap<>();
-    private final LshDuplicateIndex duplicateIndex;
+    private final DuplicateIndex duplicateIndex;
 
     public FixtureJiraGateway(
             ObjectMapper objectMapper,
             @Value("${triage.fixture-path}") String fixturePath,
-            LshDuplicateIndex duplicateIndex) {
-        this.duplicateIndex = duplicateIndex;
+            DuplicateIndex.Factory duplicateIndexes) {
+        duplicateIndex = duplicateIndexes.create();
         try (InputStream input = new ClassPathResource(fixturePath).getInputStream()) {
             List<Issue> fixtures = objectMapper.readValue(input, new TypeReference<List<Issue>>() {});
             for (Issue issue : fixtures) {

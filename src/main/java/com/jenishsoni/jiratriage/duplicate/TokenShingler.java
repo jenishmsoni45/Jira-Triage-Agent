@@ -4,11 +4,9 @@ import com.jenishsoni.jiratriage.domain.Issue;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 public final class TokenShingler {
 
-    private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*");
     private final int size;
 
     public TokenShingler(int size) {
@@ -26,8 +24,7 @@ public final class TokenShingler {
     }
 
     private void addField(String text, Set<String> shingles) {
-        List<String> tokens = TOKEN.matcher(NormalizedText.normalize(text)).results()
-                .map(match -> match.group()).toList();
+        List<String> tokens = NormalizedText.tokens(text);
         if (tokens.isEmpty()) {
             return;
         }

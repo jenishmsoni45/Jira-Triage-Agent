@@ -8,7 +8,8 @@ import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.IssuePriority;
 import com.jenishsoni.jiratriage.domain.IssueStatus;
 import com.jenishsoni.jiratriage.domain.OperationException;
-import com.jenishsoni.jiratriage.duplicate.DuplicateSettings;
+import com.jenishsoni.jiratriage.duplicate.DuplicateIndex;
+import com.jenishsoni.jiratriage.duplicate.WeightedWordIndex;
 import com.jenishsoni.jiratriage.repository.FixtureJiraGateway;
 import com.jenishsoni.jiratriage.repository.JiraGateway;
 import com.jenishsoni.jiratriage.service.TriageService;
@@ -36,7 +37,7 @@ class JiraCloudGatewayTest {
 
     private static final String EMAIL = "mock-user@example.invalid";
     private static final String SECRET = "mock-token-never-print";
-    private static final DuplicateSettings DUPLICATES = TestDuplicateSettings.defaults();
+    private static final DuplicateIndex.Factory DUPLICATES = () -> new WeightedWordIndex(TestDuplicateSettings.words());
     private final ObjectMapper mapper = new ObjectMapper();
     private final List<Duration> waits = new ArrayList<>();
     private LocalJiraMock mock;
@@ -68,7 +69,7 @@ class JiraCloudGatewayTest {
         assertEquals("Basic " + encoded, mock.requests.get(0).authorization());
         assertEquals("MOCK-1", service.getIssue("MOCK-1").issue().key());
         assertEquals("BUG_KEYWORD", service.triageIssue("MOCK-1").reasons().get(0).rule());
-        assertEquals(List.of("MOCK-2"), service.findDuplicates("MOCK-1").candidateKeys());
+        assertEquals(List.of("MOCK-2"), service.findDuplicates("MOCK-1", 10).candidateKeys());
         assertTrue(gateway.findByKey("MOCK-999").isEmpty());
     }
 

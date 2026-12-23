@@ -1,8 +1,11 @@
 package com.jenishsoni.jiratriage;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jenishsoni.jiratriage.duplicate.DuplicateIndex;
 import com.jenishsoni.jiratriage.duplicate.DuplicateSettings;
 import com.jenishsoni.jiratriage.duplicate.LshDuplicateIndex;
+import com.jenishsoni.jiratriage.duplicate.WeightedWordIndex;
+import com.jenishsoni.jiratriage.duplicate.WordSettings;
 import com.jenishsoni.jiratriage.repository.JiraGateway;
 import com.jenishsoni.jiratriage.repository.FixtureJiraGateway;
 import org.slf4j.Logger;
@@ -38,8 +41,20 @@ public class JiraTriageApplication {
     }
 
     @Bean
-    LshDuplicateIndex duplicateIndex(DuplicateSettings settings) {
-        return new LshDuplicateIndex(settings);
+    WordSettings wordSettings(
+            @Value("${triage.duplicates.words.summary-weight}") int summaryWeight,
+            @Value("${triage.duplicates.words.minimum-similarity}") double minimumSimilarity) {
+        return new WordSettings(summaryWeight, minimumSimilarity);
+    }
+
+    @Bean
+    DuplicateIndex.Factory duplicateIndexFactory(
+            @Value("${triage.duplicates.method}") String method, WordSettings words, DuplicateSettings phrases) {
+        return switch (method) {
+            case "words" -> () -> new WeightedWordIndex(words);
+            case "phrases" -> () -> new LshDuplicateIndex(phrases);
+            default -> throw new IllegalArgumentException("triage.duplicates.method must be words or phrases");
+        };
     }
 
     @Bean

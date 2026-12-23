@@ -4,14 +4,18 @@ An MCP server for searching, triaging, and deduplicating issues. Built with
 Java 21, Spring Boot, and the official MCP Java SDK.
 
 The server runs locally over stdio with six bundled synthetic issues. Triage
-uses deterministic rules; duplicate search uses MinHash/LSH followed by exact
-Jaccard scoring. No Jira account or language model is needed.
+uses deterministic rules; duplicate search compares the words issues share, with rare
+words counting more. No Jira account or language model is needed.
+
+On 741 duplicates that people recorded in Apache Kafka's public Jira, the search shows
+the right issue in its top 10 for 318 (43%). The first version, which compared exact
+phrases, managed 63 (8.5%). [How it was measured, and what it costs](docs/duplicate-evaluation.md).
 
 ## Design
 
 ```text
 MCP client → JiraTools → TriageService → JiraGateway
-                                       ├─ FixtureJiraGateway → LshDuplicateIndex
+                                       ├─ FixtureJiraGateway → DuplicateIndex
                                        └─ JiraCloudGateway   → loopback HTTP mock
 ```
 
@@ -24,9 +28,10 @@ in the [design notes](docs/architecture.md).
 
 | Decision | Why | What it costs |
 | --- | --- | --- |
-| MinHash/LSH finds candidates, exact Jaccard scores them | A query visits matching buckets instead of every issue, and a hash collision can't inflate a score | LSH can miss a similar pair |
-| 64 signature rows and 32 bands, not 128 and 64 | About 39% less index heap at 50K issues, under recall limits fixed before measuring | Missed 23 of 4,000 similar pairs that the larger index found |
-| No cap on candidates | A cap would hide matches | Many near-identical issues make queries slow |
+| Compare weighted words, not exact phrases | Finds 5 times as many of Kafka's recorded duplicates | About 5 more suggestions per issue to look through |
+| An inverted index finds candidates | It checks every issue that shares a word, so nothing above the minimum score is missed | The first search after an edit is slower: 81 ms on 19,463 Kafka issues |
+| Show 10 results and report the total | A short list is usable, and the total shows when more matched | A match below the top 10 needs a higher `limit` |
+| Keep the phrase index as a setting | The two methods can be compared on the same data | A second index to maintain |
 | Triage uses fixed rules, not a language model | Every suggestion names the rule and the text that matched | Rules don't understand negation or context |
 | Changes are previews unless `dryRun` is `false` | A tool call that leaves it out changes nothing | Applying a change takes an explicit flag |
 | The fixture store and its index share one lock | A query never sees an edited issue with an old index entry | A slow query holds up other calls |
@@ -65,7 +70,7 @@ The server does not expose an HTTP endpoint.
 | `search_issues` | Substring search with status/label filters | `{"query":"password","limit":20}` |
 | `get_issue` | Issue details and duplicate links | `{"issueKey":"DEMO-1"}` |
 | `triage_issue` | Explain priority and label suggestions | `{"issueKey":"DEMO-1"}` |
-| `find_duplicates` | Ranked candidates with Jaccard scores | `{"issueKey":"DEMO-1"}` |
+| `find_duplicates` | Similar issues, best first, with scores | `{"issueKey":"DEMO-1","limit":10}` |
 | `update_issue` | Preview or apply field replacements | `{"issueKey":"DEMO-1","fields":{"priority":"LOW"},"dryRun":true}` |
 | `link_duplicate` | Link a duplicate to its original | `{"issueKey":"DEMO-2","duplicateOfKey":"DEMO-1","dryRun":true}` |
 
@@ -89,20 +94,14 @@ examples. For hosts that accept an `mcpServers` configuration:
 
 ## Benchmarks
 
-A paired benchmark on 50K synthetic issues compared the original 128-row/64-band
-index with the selected 64-row/32-band configuration:
+[Duplicate search on real issues](docs/duplicate-evaluation.md) compares both methods on
+four Apache projects and gives their speed and memory.
 
-| Metric | Original | Selected |
-| --- | ---: | ---: |
-| Approximate incremental index heap | 760.2 MiB | 464.2 MiB |
-| Median per-run p95 query latency | 32.41 ms | 26.68 ms |
-| Mean candidates per query | 16,466 | 13,595 |
-
-Measurements use three JVM runs and 200 sampled queries per run on one machine.
-They exclude MCP/HTTP overhead. On two separate evaluation corpora, the selected
-setting recovered 3,977/4,000 pairs above the Jaccard threshold; the original
-recovered all 4,000. This is a cost/recall tradeoff on synthetic text, not measured
-human duplicate accuracy.
+The earlier phrase index, still available with `--triage.duplicates.method=phrases`, was
+tuned on 50K synthetic issues. The selected setting used 38.9% less index heap than the
+original (464.2 against 760.2 MiB) and recovered 3,977 of 4,000 pairs that share enough
+phrases. That experiment measured agreement with phrase overlap, not with real
+duplicates, which is why the evaluation above replaced it as the main measure.
 
 ```sh
 python3 scripts/benchmark.py
@@ -120,8 +119,8 @@ mvn test
 mvn verify
 ```
 
-`test` runs 27 unit and integration tests. `verify` also packages the executable
-JAR and runs six stdio protocol tests: **33 tests total**. Coverage includes input
+`test` runs 37 unit and integration tests. `verify` also packages the executable
+JAR and runs six stdio protocol tests: **43 tests total**. Coverage includes input
 errors, previews, idempotency, index updates, pagination, retries, timeouts, and
 startup without HTTP requests. Reports are written to `target/surefire-reports`
 and `target/failsafe-reports`.
@@ -134,10 +133,9 @@ Jackson 2 module requirements.
 
 ## Limits
 
-- Matching is lexical. LSH can miss similar issues, and a Jaccard score is not a
-  probability that two issues describe the same bug.
-- Large shared buckets can make queries expensive. There are no candidate caps;
-  querying every issue can approach quadratic work on repetitive text.
+- Duplicate search compares words, not meaning. It misses more than half of Kafka's
+  recorded duplicates, and most suggestions still need a person to check them.
+- Its word endings and common words are English only.
 - The REST adapter is experimental and accepts loopback HTTP origins only. Its
   [mock contract](docs/jira-mock-contract.md) has not been validated against Jira
   Cloud. Status transitions and general rich-text editing are unsupported.

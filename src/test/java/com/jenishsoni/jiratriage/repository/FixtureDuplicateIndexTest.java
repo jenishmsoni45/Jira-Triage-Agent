@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jenishsoni.jiratriage.domain.Issue;
 import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.IssuePriority;
-import com.jenishsoni.jiratriage.duplicate.LshDuplicateIndex;
+import com.jenishsoni.jiratriage.duplicate.WeightedWordIndex;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,6 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FixtureDuplicateIndexTest {
+
+    @Test
+    void findsThePairsInTheBundledIssuesAndNothingElse() {
+        var gateway = gateway();
+        var expected = Map.of("DEMO-1", List.of("DEMO-2"), "DEMO-2", List.of("DEMO-1"),
+                "DEMO-3", List.of("DEMO-4"), "DEMO-4", List.of("DEMO-3"),
+                "DEMO-5", List.of(), "DEMO-6", List.of());
+        expected.forEach((key, matches) -> assertEquals(matches, gateway.findDuplicates(key).candidateKeys(), key));
+    }
 
     @Test
     void indexTracksGatewayEditsButNotPreviewsFailuresOrMetadataChanges() {
@@ -44,6 +55,6 @@ class FixtureDuplicateIndexTest {
 
     private static FixtureJiraGateway gateway() {
         return new FixtureJiraGateway(new ObjectMapper(), "fixtures/issues.json",
-                new LshDuplicateIndex(TestDuplicateSettings.defaults()));
+                () -> new WeightedWordIndex(TestDuplicateSettings.words()));
     }
 }

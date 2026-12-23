@@ -1,5 +1,8 @@
 # Reproducible local duplicate-index benchmark
 
+This covers the earlier phrase index, now selected with `--triage.duplicates.method=phrases`.
+For the current default, see [duplicate search on real issues](duplicate-evaluation.md).
+
 This benchmark calls the production `LshDuplicateIndex` directly. It measures
 local lexical candidate retrieval, not Jira latency, MCP round trips, human
 accuracy, or a production service load test. It uses Java/Python standard
