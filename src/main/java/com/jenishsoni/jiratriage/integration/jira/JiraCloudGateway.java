@@ -7,9 +7,8 @@ import com.jenishsoni.jiratriage.domain.DuplicateLink;
 import com.jenishsoni.jiratriage.domain.Issue;
 import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.OperationException;
+import com.jenishsoni.jiratriage.duplicate.DuplicateIndex;
 import com.jenishsoni.jiratriage.duplicate.DuplicateSearchResult;
-import com.jenishsoni.jiratriage.duplicate.DuplicateSettings;
-import com.jenishsoni.jiratriage.duplicate.LshDuplicateIndex;
 import com.jenishsoni.jiratriage.repository.JiraGateway;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -28,16 +27,16 @@ public final class JiraCloudGateway implements JiraGateway, AutoCloseable {
     private final JiraConnectionSettings settings;
     private final JiraHttpTransport transport;
     private final JiraJsonCodec codec;
-    private final DuplicateSettings duplicateSettings;
+    private final DuplicateIndex.Factory duplicateIndexes;
 
-    public JiraCloudGateway(ObjectMapper mapper, JiraConnectionSettings settings, DuplicateSettings duplicateSettings) {
-        this(mapper, settings, duplicateSettings, new JiraHttpTransport(settings));
+    public JiraCloudGateway(ObjectMapper mapper, JiraConnectionSettings settings, DuplicateIndex.Factory duplicateIndexes) {
+        this(mapper, settings, duplicateIndexes, new JiraHttpTransport(settings));
     }
 
-    JiraCloudGateway(ObjectMapper mapper, JiraConnectionSettings settings, DuplicateSettings duplicateSettings,
+    JiraCloudGateway(ObjectMapper mapper, JiraConnectionSettings settings, DuplicateIndex.Factory duplicateIndexes,
                      JiraHttpTransport transport) {
         this.settings = settings;
-        this.duplicateSettings = duplicateSettings;
+        this.duplicateIndexes = duplicateIndexes;
         this.transport = transport;
         codec = new JiraJsonCodec(mapper, settings);
     }
@@ -63,7 +62,7 @@ public final class JiraCloudGateway implements JiraGateway, AutoCloseable {
         Snapshot snapshot = snapshot();
         requireScoped(snapshot, key);
 
-        var index = new LshDuplicateIndex(duplicateSettings);
+        DuplicateIndex index = duplicateIndexes.create();
         snapshot.issues().values().forEach(index::upsert);
         return index.findDuplicates(key);
     }

@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public final class LshDuplicateIndex {
+public final class LshDuplicateIndex implements DuplicateIndex {
 
     private final DuplicateSettings settings;
     private final TokenShingler shingler;
@@ -26,6 +26,7 @@ public final class LshDuplicateIndex {
         minHash = new MinHash(settings.signatureSize(), settings.seed());
     }
 
+    @Override
     public synchronized void upsert(Issue issue) {
         Set<String> shingles = shingler.shingles(issue);
         Entry previous = entries.get(issue.key());
@@ -41,6 +42,7 @@ public final class LshDuplicateIndex {
         }
     }
 
+    @Override
     public synchronized void remove(String issueKey) {
         Entry previous = entries.remove(issueKey);
         if (previous == null) {
@@ -55,6 +57,7 @@ public final class LshDuplicateIndex {
         }
     }
 
+    @Override
     public synchronized DuplicateSearchResult findDuplicates(String issueKey) {
         Entry query = entries.get(issueKey);
         if (query == null) {
@@ -88,7 +91,7 @@ public final class LshDuplicateIndex {
             if (similarity >= settings.minimumSimilarity()) {
                 String reason = "Shares " + shared + " of " + union + " distinct token shingles; retrieved through "
                         + candidate.getValue() + " matching LSH bands. Score is exact Jaccard similarity, not a probability.";
-                matches.add(new Candidate(candidate.getKey(), similarity, shared, union, candidate.getValue(), reason));
+                matches.add(new Candidate(candidate.getKey(), similarity, shared, reason));
             }
         }
         matches.sort(Comparator.comparingDouble(Candidate::similarity).reversed().thenComparing(Candidate::issueKey));
@@ -97,7 +100,7 @@ public final class LshDuplicateIndex {
                 : "MinHash/LSH retrieves approximate candidates; exact shingle Jaccard filters and ranks them. Scores are lexical similarity, not calibrated probabilities. LSH may miss similar issues.";
         return new DuplicateSearchResult(issueKey, "MINHASH_LSH_JACCARD", explanation,
                 matches.stream().map(Candidate::issueKey).toList(), List.copyOf(matches), settings.minimumSimilarity(),
-                new Diagnostics(query.shingles().size(), matchingBands.size(), largestBucket, false));
+                new Diagnostics(query.shingles().size(), matchingBands.size(), largestBucket, matches.size(), false));
     }
 
     private List<BandKey> bandKeys(int[] signature) {

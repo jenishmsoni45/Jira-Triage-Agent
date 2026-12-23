@@ -198,9 +198,11 @@ class McpStdioIT {
     }
 
     @Test
-    void duplicatesReturnJaccardScoresAndRefreshAfterAppliedEdits() throws Exception {
+    void duplicatesReturnScoresAndRefreshAfterAppliedEdits() throws Exception {
         JsonNode initial = data("find_duplicates", Map.of("issueKey", "DEMO-1"));
-        assertEquals("MINHASH_LSH_JACCARD", initial.path("method").asText());
+        assertEquals("WEIGHTED_WORDS", initial.path("method").asText());
+        assertEquals(mapper.valueToTree(List.of("DEMO-2")), initial.path("candidateKeys"));
+        assertEquals(initial, data("find_duplicates", Map.of("issueKey", "DEMO-1", "limit", 1)));
         JsonNode original = data("get_issue", Map.of("issueKey", "DEMO-1")).path("issue");
         String summary = "  " + original.path("summary").asText().toUpperCase(Locale.ROOT).replace(" ", "\u00a0\t") + "  ";
         String description = original.path("description").asText().toUpperCase(Locale.ROOT).replace(" ", "\n  ");
@@ -221,7 +223,7 @@ class McpStdioIT {
         JsonNode near = data("find_duplicates", Map.of("issueKey", "DEMO-1")).path("candidates").get(0);
         assertEquals("DEMO-2", near.path("issueKey").asText());
         assertTrue(near.path("similarity").asDouble() < 1.0);
-        assertTrue(near.path("similarity").asDouble() >= 0.3);
+        assertTrue(near.path("similarity").asDouble() >= 0.25);
         data("update_issue", Map.of("issueKey", "DEMO-2", "fields", Map.of(
                 "summary", "Warehouse inventory delivery schedule", "description", "Rotate barcode scanners between loading docks"), "dryRun", false));
         assertEquals(0, data("find_duplicates", Map.of("issueKey", "DEMO-1")).path("candidateKeys").size());

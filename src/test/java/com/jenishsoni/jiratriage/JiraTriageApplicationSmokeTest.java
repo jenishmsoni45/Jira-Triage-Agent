@@ -40,4 +40,14 @@ class JiraTriageApplicationSmokeTest {
             assertThrows(UnsupportedOperationException.class, () -> issue.labels().clear());
         }
     }
+
+    @Test
+    void duplicateMethodIsConfigurableAndUnknownMethodsStopStartup() {
+        String[] base = {"--triage.mcp.enabled=false", "--triage.gateway=fixture"};
+        try (var context = SpringApplication.run(JiraTriageApplication.class, base[0], base[1], "--triage.duplicates.method=phrases")) {
+            assertEquals("MINHASH_LSH_JACCARD", context.getBean(JiraGateway.class).findDuplicates("DEMO-1").method());
+        }
+        assertThrows(RuntimeException.class, () -> SpringApplication.run(
+                JiraTriageApplication.class, base[0], base[1], "--triage.duplicates.method=other").close());
+    }
 }

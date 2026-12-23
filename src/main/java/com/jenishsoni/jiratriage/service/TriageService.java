@@ -77,8 +77,8 @@ public class TriageService {
                 priority != issue.priority() || !suggestedLabels.equals(issue.labels()));
     }
 
-    public DuplicateSearchResult findDuplicates(String key) {
-        return gateway.findDuplicates(key);
+    public DuplicateSearchResult findDuplicates(String key, int limit) {
+        return gateway.findDuplicates(key).limitedTo(limit);
     }
 
     public Change<Issue> updateIssue(String key, IssuePatch patch, boolean dryRun) {
