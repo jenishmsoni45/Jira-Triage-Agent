@@ -45,6 +45,9 @@ final class JiraJsonCodec {
             case "done" -> IssueStatus.DONE;
             default -> throw new OperationException("JIRA_MAPPING_ERROR", "Unsupported status category; mapping must be verified for the tenant");
         };
+        if (fields.path("priority").isNull() || fields.path("priority").isMissingNode()) {
+            throw new OperationException("JIRA_MAPPING_ERROR", "The issue has no priority");
+        }
         String priorityId = text(fields.path("priority").path("id"));
         IssuePriority priority = settings.priorityIds().entrySet().stream()
                 .filter(entry -> entry.getValue().equals(priorityId)).map(java.util.Map.Entry::getKey)
@@ -53,7 +56,7 @@ final class JiraJsonCodec {
         if (!labels.isArray()) { throw malformed(); }
         List<String> mappedLabels = new ArrayList<>();
         for (JsonNode label : labels) { mappedLabels.add(text(label)); }
-        return new Issue(key, summary, description(fields.path("description")), status, priority, mappedLabels);
+        return new Issue(key, summary, DescriptionReader.read(fields.path("description")), status, priority, mappedLabels);
     }
 
     List<DuplicateLink> links(JsonNode node) {
@@ -90,32 +93,6 @@ final class JiraJsonCodec {
         return root.toString();
     }
 
-    private String description(JsonNode node) {
-        if (node.isNull()) { return ""; }
-        if (!node.isObject() || !node.path("type").asText().equals("doc")
-                || !node.path("version").isIntegralNumber() || node.path("version").asInt() != 1
-                || !node.path("content").isArray()) { throw unsupportedDescription(); }
-        List<String> paragraphs = new ArrayList<>();
-        for (JsonNode paragraph : node.path("content")) {
-            if (!paragraph.path("type").asText().equals("paragraph") || !paragraph.path("content").isArray()) {
-                throw unsupportedDescription();
-            }
-            StringBuilder line = new StringBuilder();
-            for (JsonNode child : paragraph.path("content")) {
-                switch (child.path("type").asText()) {
-                    case "text" -> {
-                        if (!child.path("text").isTextual()) { throw unsupportedDescription(); }
-                        line.append(child.path("text").textValue());
-                    }
-                    case "hardBreak" -> line.append('\n');
-                    default -> throw unsupportedDescription();
-                }
-            }
-            paragraphs.add(line.toString());
-        }
-        return String.join("\n", paragraphs);
-    }
-
     private JsonNode adf(String description) {
         if (description.isEmpty()) { return mapper.nullNode(); }
         ObjectNode document = mapper.createObjectNode().put("type", "doc").put("version", 1);
@@ -146,9 +123,5 @@ final class JiraJsonCodec {
 
     static OperationException malformed() {
         return new OperationException("JIRA_INVALID_RESPONSE", "Jira response does not match the provisional contract; raw response omitted");
-    }
-
-    private static OperationException unsupportedDescription() {
-        return new OperationException("UNSUPPORTED_DESCRIPTION", "Only null or ADF v1 paragraphs containing text/hardBreak nodes are supported");
     }
 }

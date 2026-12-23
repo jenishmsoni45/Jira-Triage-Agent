@@ -21,8 +21,12 @@ Successful calls return both `structuredContent` and a JSON text content
 block containing the same envelope:
 
 ```json
-{"ok":true,"data":{"issueKey":"DEMO-5","method":"WEIGHTED_WORDS","explanation":"...","candidateKeys":[],"candidates":[],"minimumSimilarity":0.25,"diagnostics":{"queryTerms":12,"retrievedCandidates":4,"largestBucketSize":3,"totalMatches":0,"candidatesTruncated":false}}}
+{"ok":true,"data":{"issueKey":"DEMO-5","method":"WEIGHTED_WORDS","explanation":"...","candidateKeys":[],"candidates":[],"minimumSimilarity":0.25,"diagnostics":{"queryTerms":12,"retrievedCandidates":4,"largestBucketSize":3,"totalMatches":0,"candidatesTruncated":false},"skipped":{"total":0,"examples":[]}}}
 ```
+
+`search_issues` and `find_duplicates` include `skipped`: how many issues could not be read,
+with up to 20 examples. It is always empty in fixture mode; see the
+[Jira contract](jira-mock-contract.md#issues-that-cant-be-read).
 
 Expected domain errors set `isError: true` and return
 `{"ok":false,"error":{"code":"NOT_FOUND","message":"Issue not found: DEMO-999"}}`.

@@ -37,6 +37,8 @@ in the [design notes](docs/architecture.md).
 | Keep the phrase index as a setting | The two methods can be compared on the same data | A second index to maintain |
 | Triage uses fixed rules, not a language model | Every suggestion names the rule and the text that matched | Rules see words, not meaning: about 3 in 10 bug suggestions on Kafka are wrong |
 | Changes are previews unless `dryRun` is `false` | A tool call that leaves it out changes nothing | Applying a change takes an explicit flag |
+| Skip an issue that can't be read, and report it | One odd issue in a real backlog shouldn't break every search | Results can be incomplete, so callers must check `skipped` |
+| Refuse plain-text edits of formatted descriptions | Writing plain text back would remove lists, tables and links | Those descriptions must be edited in Jira |
 | The fixture store and its index share one lock | A query never sees an edited issue with an old index entry | A slow query holds up other calls |
 
 ## Run
@@ -122,8 +124,8 @@ mvn test
 mvn verify
 ```
 
-`test` runs 78 unit and integration tests. `verify` also packages the executable
-JAR and runs six stdio protocol tests: **84 tests total**. Coverage includes input
+`test` runs 90 unit and integration tests. `verify` also packages the executable
+JAR and runs six stdio protocol tests: **96 tests total**. Coverage includes input
 errors, previews, idempotency, index updates, pagination, retries, timeouts, and
 startup without HTTP requests. Reports are written to `target/surefire-reports`
 and `target/failsafe-reports`.

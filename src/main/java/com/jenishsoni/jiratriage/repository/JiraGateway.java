@@ -1,6 +1,7 @@
 package com.jenishsoni.jiratriage.repository;
 
 import com.jenishsoni.jiratriage.domain.Issue;
+import com.jenishsoni.jiratriage.domain.Backlog;
 import com.jenishsoni.jiratriage.domain.Change;
 import com.jenishsoni.jiratriage.domain.DuplicateLink;
 import com.jenishsoni.jiratriage.domain.IssuePatch;
@@ -10,7 +11,8 @@ import java.util.Optional;
 
 public interface JiraGateway {
 
-    List<Issue> findAll();
+    /** Every readable issue, and which ones were skipped. */
+    Backlog readBacklog();
 
     Optional<Issue> findByKey(String key);
 

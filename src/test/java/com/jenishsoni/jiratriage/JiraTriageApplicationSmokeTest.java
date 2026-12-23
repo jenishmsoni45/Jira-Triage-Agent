@@ -27,7 +27,7 @@ class JiraTriageApplicationSmokeTest {
             assertInstanceOf(FixtureJiraGateway.class, gateway);
             assertEquals(
                     List.of("DEMO-1", "DEMO-2", "DEMO-3", "DEMO-4", "DEMO-5", "DEMO-6"),
-                    gateway.findAll().stream().map(Issue::key).toList());
+                    gateway.readBacklog().issues().stream().map(Issue::key).toList());
 
             Issue issue = gateway.findByKey("DEMO-1").orElseThrow();
             assertEquals("Password reset link expires immediately", issue.summary());
@@ -36,7 +36,7 @@ class JiraTriageApplicationSmokeTest {
             assertEquals(IssuePriority.HIGH, issue.priority());
             assertEquals(List.of("account", "bug"), issue.labels());
             assertTrue(gateway.findByKey("DEMO-999").isEmpty());
-            assertThrows(UnsupportedOperationException.class, () -> gateway.findAll().clear());
+            assertThrows(UnsupportedOperationException.class, () -> gateway.readBacklog().issues().clear());
             assertThrows(UnsupportedOperationException.class, () -> issue.labels().clear());
         }
     }

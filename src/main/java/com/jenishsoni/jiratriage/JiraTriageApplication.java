@@ -61,7 +61,7 @@ public class JiraTriageApplication {
     ApplicationRunner reportLoadedFixtures(JiraGateway gateway) {
         return args -> {
             if (gateway instanceof FixtureJiraGateway) {
-                LOG.info("Loaded {} synthetic issues from local fixtures.", gateway.findAll().size());
+                LOG.info("Loaded {} synthetic issues from local fixtures.", gateway.readBacklog().issues().size());
             } else {
                 LOG.info("Jira mock adapter configured; startup makes no HTTP requests.");
             }

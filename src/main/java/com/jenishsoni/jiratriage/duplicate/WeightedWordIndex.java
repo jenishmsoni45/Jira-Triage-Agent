@@ -86,7 +86,7 @@ public final class WeightedWordIndex implements DuplicateIndex {
                 ? "The issue has no words to compare, so it has no matches."
                 : "Compares the words two issues share; rare words and summary words count more. Similarity is not a probability, and issues that describe one problem in different words can be missed.";
         return new DuplicateSearchResult(issueKey, "WEIGHTED_WORDS", explanation,
-                matches.stream().map(Candidate::issueKey).toList(), List.copyOf(matches), settings.minimumSimilarity(),
+                matches, settings.minimumSimilarity(),
                 new Diagnostics(query.size(), products.size(), largestPosting, matches.size(), false));
     }
 

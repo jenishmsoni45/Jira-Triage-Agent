@@ -3,10 +3,12 @@ package com.jenishsoni.jiratriage.repository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jenishsoni.jiratriage.domain.Issue;
+import com.jenishsoni.jiratriage.domain.Backlog;
 import com.jenishsoni.jiratriage.domain.Change;
 import com.jenishsoni.jiratriage.domain.DuplicateLink;
 import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.OperationException;
+import com.jenishsoni.jiratriage.domain.SkippedIssues;
 import com.jenishsoni.jiratriage.duplicate.DuplicateIndex;
 import com.jenishsoni.jiratriage.duplicate.DuplicateSearchResult;
 import java.io.IOException;
@@ -47,8 +49,8 @@ public class FixtureJiraGateway implements JiraGateway {
     }
 
     @Override
-    public synchronized List<Issue> findAll() {
-        return List.copyOf(issues.values());
+    public synchronized Backlog readBacklog() {
+        return new Backlog(List.copyOf(issues.values()), SkippedIssues.NONE);
     }
 
     @Override

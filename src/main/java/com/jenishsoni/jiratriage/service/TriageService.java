@@ -1,5 +1,6 @@
 package com.jenishsoni.jiratriage.service;
 
+import com.jenishsoni.jiratriage.domain.Backlog;
 import com.jenishsoni.jiratriage.domain.Change;
 import com.jenishsoni.jiratriage.domain.DuplicateLink;
 import com.jenishsoni.jiratriage.domain.Issue;
@@ -7,6 +8,7 @@ import com.jenishsoni.jiratriage.domain.IssuePatch;
 import com.jenishsoni.jiratriage.domain.IssuePriority;
 import com.jenishsoni.jiratriage.domain.IssueStatus;
 import com.jenishsoni.jiratriage.domain.OperationException;
+import com.jenishsoni.jiratriage.domain.SkippedIssues;
 import com.jenishsoni.jiratriage.duplicate.DuplicateSearchResult;
 import com.jenishsoni.jiratriage.duplicate.NormalizedText;
 import com.jenishsoni.jiratriage.repository.JiraGateway;
@@ -26,7 +28,8 @@ public class TriageService {
 
     public SearchResult searchIssues(String query, IssueStatus status, String label, int offset, int limit) {
         String normalizedQuery = NormalizedText.normalize(query);
-        List<Issue> matches = gateway.findAll().stream()
+        Backlog backlog = gateway.readBacklog();
+        List<Issue> matches = backlog.issues().stream()
                 .filter(issue -> status == null || issue.status() == status)
                 .filter(issue -> label == null || issue.labels().stream().anyMatch(label::equalsIgnoreCase))
                 .filter(issue -> List.of(issue.key(), issue.summary(), issue.description()).stream()
@@ -34,7 +37,7 @@ public class TriageService {
                 .toList();
         int from = Math.min(offset, matches.size());
         int to = (int) Math.min((long) from + limit, matches.size());
-        return new SearchResult(matches.size(), offset, limit, matches.subList(from, to));
+        return new SearchResult(matches.size(), offset, limit, matches.subList(from, to), backlog.skipped());
     }
 
     public IssueDetails getIssue(String key) {
@@ -82,7 +85,7 @@ public class TriageService {
         return gateway.findByKey(key).orElseThrow(() -> new OperationException("NOT_FOUND", "Issue not found: " + key));
     }
 
-    public record SearchResult(int total, int offset, int limit, List<Issue> issues) {}
+    public record SearchResult(int total, int offset, int limit, List<Issue> issues, SkippedIssues skipped) {}
 
     public record IssueDetails(Issue issue, List<DuplicateLink> duplicateLinks) {}
 
