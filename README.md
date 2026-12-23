@@ -7,6 +7,30 @@ The server runs locally over stdio with six bundled synthetic issues. Triage
 uses deterministic rules; duplicate search uses MinHash/LSH followed by exact
 Jaccard scoring. No Jira account or language model is needed.
 
+## Design
+
+```text
+MCP client → JiraTools → TriageService → JiraGateway
+                                       ├─ FixtureJiraGateway → LshDuplicateIndex
+                                       └─ JiraCloudGateway   → loopback HTTP mock
+```
+
+Packages under `com.jenishsoni.jiratriage` separate domain records, storage,
+services, duplicate detection, MCP transport, and REST integration. The service
+and domain layers have no MCP dependency. Algorithm and configuration details are
+in the [design notes](docs/architecture.md).
+
+## Key decisions
+
+| Decision | Why | What it costs |
+| --- | --- | --- |
+| MinHash/LSH finds candidates, exact Jaccard scores them | A query visits matching buckets instead of every issue, and a hash collision can't inflate a score | LSH can miss a similar pair |
+| 64 signature rows and 32 bands, not 128 and 64 | About 39% less index heap at 50K issues, under recall limits fixed before measuring | Missed 23 of 4,000 similar pairs that the larger index found |
+| No cap on candidates | A cap would hide matches | Many near-identical issues make queries slow |
+| Triage uses fixed rules, not a language model | Every suggestion names the rule and the text that matched | Rules don't understand negation or context |
+| Changes are previews unless `dryRun` is `false` | A tool call that leaves it out changes nothing | Applying a change takes an explicit flag |
+| The fixture store and its index share one lock | A query never sees an edited issue with an old index entry | A slow query holds up other calls |
+
 ## Run
 
 Requires JDK 21 and Maven 3.9.11. Python 3 is needed only for the demo and benchmarks.
@@ -63,23 +87,6 @@ examples. For hosts that accept an `mcpServers` configuration:
 }
 ```
 
-## Design
-
-```text
-MCP client → JiraTools → TriageService → JiraGateway
-                                       ├─ FixtureJiraGateway → LshDuplicateIndex
-                                       └─ JiraCloudGateway   → loopback HTTP mock
-```
-
-Packages under `com.jenishsoni.jiratriage` separate domain records, storage,
-services, duplicate detection, MCP transport, and REST integration. The service
-and domain layers have no MCP dependency. Fixture edits refresh the index under
-the same lock as the issue store.
-
-The default index uses two-token shingles, 64 signature rows, 32 bands, and a
-Jaccard threshold of 0.30. Configuration and algorithm details are in
-[design notes](docs/architecture.md).
-
 ## Benchmarks
 
 A paired benchmark on 50K synthetic issues compared the original 128-row/64-band
@@ -109,8 +116,8 @@ are included with the reports.
 ## Tests
 
 ```sh
-mvn -o test
-mvn -o verify
+mvn test
+mvn verify
 ```
 
 `test` runs 27 unit and integration tests. `verify` also packages the executable
@@ -119,8 +126,10 @@ errors, previews, idempotency, index updates, pagination, retries, timeouts, and
 startup without HTTP requests. Reports are written to `target/surefire-reports`
 and `target/failsafe-reports`.
 
-Pinned dependencies: Spring Boot 3.5.7, MCP SDK 2.0.1, Jackson 2.21.1,
-JUnit 5.12.2, and Surefire/Failsafe 3.5.4. The Jackson version matches the MCP SDK's
+CI runs `mvn verify` on every pull request.
+
+Pinned dependencies: Spring Boot 3.5.16, MCP SDK 2.0.1, Jackson 2.21.10,
+JUnit 5.12.2, and Surefire/Failsafe 3.5.6. The Jackson version matches the MCP SDK's
 Jackson 2 module requirements.
 
 ## Limits
@@ -132,5 +141,6 @@ Jackson 2 module requirements.
 - The REST adapter is experimental and accepts loopback HTTP origins only. Its
   [mock contract](docs/jira-mock-contract.md) has not been validated against Jira
   Cloud. Status transitions and general rich-text editing are unsupported.
-- Fixture state is not persistent. There is no deployment or production-readiness
-  claim, and no real assistant-host or human-label validation.
+- Fixture state is not persistent.
+- It has not been deployed, tried with a real assistant, or checked against
+  duplicates labelled by people.
