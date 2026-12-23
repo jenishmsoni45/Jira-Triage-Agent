@@ -82,7 +82,7 @@ Text formatting marks are flattened; this is not a lossless rich-text editor.
 `search_issues` collects all pages then applies the existing local substring,
 status, label, offset, and limit filters. It does not translate user input to
 JQL. `triage_issue` reads an issue then runs the existing local rules.
-`find_duplicates` fetches a complete snapshot and builds a fresh local MinHash/LSH
+`find_duplicates` fetches a complete snapshot and builds a fresh local
 index on every call. There is no persistent cache to become stale after edits,
 but remote pagination is not a transactional snapshot and a server's search can
 lag writes. This path includes full fetch/index cost, unlike fixture index queries.

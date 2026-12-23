@@ -1,5 +1,8 @@
 # Observed LSH tuning results
 
+This covers the earlier phrase index, now selected with `--triage.duplicates.method=phrases`.
+For the current default, see [duplicate search on real issues](duplicate-evaluation.md).
+
 Run date: October 14, 2026 (America/Toronto), October 15 UTC. Full experiment:
 **76 completed JVM runs**. Environment: macOS 27.0 ARM64, 10 logical CPUs,
 OpenJDK 21.0.8, `-Xms128m -Xmx2g`. The [raw snapshot](tuning-results.json)
@@ -84,7 +87,7 @@ Heap is an approximation, not peak memory/RSS, and timings exclude HTTP/MCP.
 To favor the original recall/cost tradeoff explicitly, keep the original setting:
 
 ```sh
-java -jar target/jira-triage-agent-0.1.0-SNAPSHOT.jar --triage.duplicates.signature-size=128 --triage.duplicates.bands=64
+java -jar target/jira-triage-agent-0.1.0-SNAPSHOT.jar --triage.duplicates.method=phrases --triage.duplicates.signature-size=128 --triage.duplicates.bands=64
 ```
 
 The [earlier benchmark](benchmark-results.md) is retained as historical evidence

@@ -11,6 +11,7 @@ The official SDK validates JSON Schema inputs before handlers execute:
 - Statuses: `OPEN`, `IN_PROGRESS`, `DONE`. Priorities: `LOW`, `MEDIUM`, `HIGH`.
 - Search limits are 1–100; offsets are 0–1,000,000; queries are at most
   500 characters.
+- Duplicate limits are 1–50 and default to 10.
 - Updates require at least one field. Summary must be nonblank and at most
   240 characters; description is at most 20,000 characters.
 - Labels are unique lowercase letters/digits/hyphens, start with a letter
@@ -20,7 +21,7 @@ Successful calls return both `structuredContent` and a JSON text content
 block containing the same envelope:
 
 ```json
-{"ok":true,"data":{"issueKey":"DEMO-1","method":"MINHASH_LSH_JACCARD","explanation":"...","candidateKeys":[],"candidates":[],"minimumSimilarity":0.3,"diagnostics":{"queryShingles":19,"retrievedCandidates":0,"largestBucketSize":1,"candidatesTruncated":false}}}
+{"ok":true,"data":{"issueKey":"DEMO-5","method":"WEIGHTED_WORDS","explanation":"...","candidateKeys":[],"candidates":[],"minimumSimilarity":0.25,"diagnostics":{"queryTerms":12,"retrievedCandidates":4,"largestBucketSize":3,"totalMatches":0,"candidatesTruncated":false}}}
 ```
 
 Expected domain errors set `isError: true` and return
