@@ -1,0 +1,42 @@
+[
+  {
+    "project": "FLUME",
+    "issues": 3458,
+    "bugs": 1700,
+    "firstVersionSuggested": 730,
+    "firstVersionCorrect": 556,
+    "suggested": 1302,
+    "correct": 972,
+    "urgentSuggested": 23
+  },
+  {
+    "project": "AVRO",
+    "issues": 4257,
+    "bugs": 1832,
+    "firstVersionSuggested": 1017,
+    "firstVersionCorrect": 776,
+    "suggested": 1921,
+    "correct": 1383,
+    "urgentSuggested": 8
+  },
+  {
+    "project": "ZOOKEEPER",
+    "issues": 4867,
+    "bugs": 2526,
+    "firstVersionSuggested": 1380,
+    "firstVersionCorrect": 1025,
+    "suggested": 2414,
+    "correct": 1758,
+    "urgentSuggested": 40
+  },
+  {
+    "project": "KAFKA",
+    "issues": 19463,
+    "bugs": 8879,
+    "firstVersionSuggested": 5205,
+    "firstVersionCorrect": 3787,
+    "suggested": 9108,
+    "correct": 6281,
+    "urgentSuggested": 193
+  }
+]

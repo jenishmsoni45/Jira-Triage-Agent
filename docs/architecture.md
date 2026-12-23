@@ -2,20 +2,21 @@
 
 ## Triage and duplicate matching
 
-Triage examines normalized summary/description text using whole-word or
-phrase matches, in this order:
+Triage looks for words and phrases in the normalized summary and description, in this
+order. The full lists are in `TriageRules`.
 
-1. `outage`, `data loss`, `data corruption`, or `security breach`: suggest HIGH
-   priority.
-2. `bug`, `crash`, `error`, `fails`, `failure`, `broken`, or `expired`: suggest
-   the `bug` label.
+1. Outages, lost or corrupted data, security breaches, or a system that "is down":
+   suggest HIGH priority. A mention within three words after "no", "without", "prevent",
+   "if", "when" or similar is skipped.
+2. Words for failure in any form, such as "crashed", "failing", "exception", "leak" or "not
+   working": suggest the `bug` label. A few weaker signs, such as "cannot", count only in
+   the summary.
 3. `document`, `documentation`, or `docs`: suggest the `documentation` label.
 
-Existing labels are retained. Priority is retained unless the urgency rule
-matches. Each matched rule reports its identifier and matched text; no
-matches produces an explicit no-change explanation. Rules do not understand
-negation or context, and can produce false positives. Suggestions never
-apply themselves.
+Existing labels are kept, and so is the priority unless the first rule matches. Each
+suggestion names its rule and the text that matched. When nothing matches, the result says
+so. Suggestions never apply themselves. The [evaluation](triage-evaluation.md) shows how
+often the bug rule is right.
 
 ### Weighted words (default)
 

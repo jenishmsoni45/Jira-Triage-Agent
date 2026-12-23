@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download public Apache Jira issues for the duplicate evaluation.
+"""Download public Apache Jira issues for the duplicate and triage evaluations.
 
 Reads issues.apache.org anonymously, one page at a time. The text belongs to its
 authors, so it is written under target/ and never committed.
@@ -19,7 +19,7 @@ PAGE_SIZE = 500
 
 def page(jql, start):
     url = SEARCH + urllib.parse.urlencode({
-        "jql": jql, "startAt": start, "maxResults": PAGE_SIZE, "fields": "summary,description,issuelinks"})
+        "jql": jql, "startAt": start, "maxResults": PAGE_SIZE, "fields": "summary,description,issuelinks,issuetype"})
     for attempt in range(4):
         try:
             with urllib.request.urlopen(url, timeout=90) as response:
@@ -58,6 +58,7 @@ def main():
                 fields = issue["fields"]
                 rows[issue["key"]] = {"key": issue["key"], "summary": fields["summary"],
                                       "description": fields.get("description") or "",
+                                      "type": fields["issuetype"]["name"],
                                       "duplicates": duplicates(issue)}
             start += len(result["issues"])
             print(f"{project}: {start}/{total}", flush=True)

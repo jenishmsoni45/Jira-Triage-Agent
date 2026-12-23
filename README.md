@@ -11,6 +11,9 @@ On 741 duplicates that people recorded in Apache Kafka's public Jira, the search
 the right issue in its top 10 for 318 (43%). The first version, which compared exact
 phrases, managed 63 (8.5%). [How it was measured, and what it costs](docs/duplicate-evaluation.md).
 
+The bug rule finds 71% of Kafka's 8,879 bugs, up from 43%, and 69% of its suggestions are
+right, down from 73%. [How it was measured](docs/triage-evaluation.md).
+
 ## Design
 
 ```text
@@ -32,7 +35,7 @@ in the [design notes](docs/architecture.md).
 | An inverted index finds candidates | It checks every issue that shares a word, so nothing above the minimum score is missed | The first search after an edit is slower: 81 ms on 19,463 Kafka issues |
 | Show 10 results and report the total | A short list is usable, and the total shows when more matched | A match below the top 10 needs a higher `limit` |
 | Keep the phrase index as a setting | The two methods can be compared on the same data | A second index to maintain |
-| Triage uses fixed rules, not a language model | Every suggestion names the rule and the text that matched | Rules don't understand negation or context |
+| Triage uses fixed rules, not a language model | Every suggestion names the rule and the text that matched | Rules see words, not meaning: about 3 in 10 bug suggestions on Kafka are wrong |
 | Changes are previews unless `dryRun` is `false` | A tool call that leaves it out changes nothing | Applying a change takes an explicit flag |
 | The fixture store and its index share one lock | A query never sees an edited issue with an old index entry | A slow query holds up other calls |
 
@@ -119,8 +122,8 @@ mvn test
 mvn verify
 ```
 
-`test` runs 37 unit and integration tests. `verify` also packages the executable
-JAR and runs six stdio protocol tests: **43 tests total**. Coverage includes input
+`test` runs 78 unit and integration tests. `verify` also packages the executable
+JAR and runs six stdio protocol tests: **84 tests total**. Coverage includes input
 errors, previews, idempotency, index updates, pagination, retries, timeouts, and
 startup without HTTP requests. Reports are written to `target/surefire-reports`
 and `target/failsafe-reports`.
@@ -135,10 +138,10 @@ Jackson 2 module requirements.
 
 - Duplicate search compares words, not meaning. It misses more than half of Kafka's
   recorded duplicates, and most suggestions still need a person to check them.
-- Its word endings and common words are English only.
+- Word endings, common words and triage words are English only.
+- The urgency rule is checked only against written examples, not real priorities.
 - The REST adapter is experimental and accepts loopback HTTP origins only. Its
   [mock contract](docs/jira-mock-contract.md) has not been validated against Jira
   Cloud. Status transitions and general rich-text editing are unsupported.
 - Fixture state is not persistent.
-- It has not been deployed, tried with a real assistant, or checked against
-  duplicates labelled by people.
+- It has not been deployed or tried with a real assistant.

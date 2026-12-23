@@ -13,15 +13,10 @@ import com.jenishsoni.jiratriage.repository.JiraGateway;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 @Service
 public class TriageService {
-
-    private static final Pattern URGENT = Pattern.compile("\\b(outage|data loss|data corruption|security breach)\\b");
-    private static final Pattern BUG = Pattern.compile("\\b(bug|crash|error|fails|failure|broken|expired)\\b");
-    private static final Pattern DOCS = Pattern.compile("\\b(document|documentation|docs)\\b");
 
     private final JiraGateway gateway;
 
@@ -49,26 +44,20 @@ public class TriageService {
 
     public TriageResult triageIssue(String key) {
         Issue issue = requireIssue(key);
-        String text = NormalizedText.normalize(issue.summary() + " " + issue.description());
         List<Reason> reasons = new ArrayList<>();
         LinkedHashSet<String> labels = new LinkedHashSet<>(issue.labels());
-        IssuePriority priority = issue.priority();
-
-        var urgent = URGENT.matcher(text);
-        if (urgent.find()) {
-            priority = IssuePriority.HIGH;
-            reasons.add(new Reason("URGENT_KEYWORD", "Text contains '" + urgent.group() + "'; suggest HIGH priority."));
-        }
-        var bug = BUG.matcher(text);
-        if (bug.find()) {
+        var urgent = TriageRules.urgent(issue);
+        urgent.ifPresent(match -> reasons.add(
+                new Reason("URGENT_KEYWORD", "Text contains '" + match + "'; suggest HIGH priority.")));
+        IssuePriority priority = urgent.isPresent() ? IssuePriority.HIGH : issue.priority();
+        TriageRules.bug(issue).ifPresent(match -> {
             labels.add("bug");
-            reasons.add(new Reason("BUG_KEYWORD", "Text contains '" + bug.group() + "'; suggest the bug label."));
-        }
-        var docs = DOCS.matcher(text);
-        if (docs.find()) {
+            reasons.add(new Reason("BUG_KEYWORD", "Text contains '" + match + "'; suggest the bug label."));
+        });
+        TriageRules.documentation(issue).ifPresent(match -> {
             labels.add("documentation");
-            reasons.add(new Reason("DOCUMENTATION_KEYWORD", "Text contains '" + docs.group() + "'; suggest the documentation label."));
-        }
+            reasons.add(new Reason("DOCUMENTATION_KEYWORD", "Text contains '" + match + "'; suggest the documentation label."));
+        });
         if (reasons.isEmpty()) {
             reasons.add(new Reason("NO_RULE_MATCH", "No keyword rule matched; retain existing priority and labels."));
         }

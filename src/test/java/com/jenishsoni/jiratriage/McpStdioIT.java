@@ -129,7 +129,7 @@ class McpStdioIT {
         JsonNode triage = data("triage_issue", Map.of("issueKey", "DEMO-1"));
         assertEquals(triage, data("triage_issue", Map.of("issueKey", "DEMO-1")));
         assertEquals("BUG_KEYWORD", triage.path("reasons").get(0).path("rule").asText());
-        assertTrue(triage.path("reasons").get(0).path("explanation").asText().contains("expired"));
+        assertTrue(triage.path("reasons").get(0).path("explanation").asText().contains("expires"));
         assertEquals(before, data("get_issue", Map.of("issueKey", "DEMO-1")));
 
         data("update_issue", Map.of("issueKey", "DEMO-5", "fields", Map.of("description", "Production outage causes data loss"), "dryRun", false));
